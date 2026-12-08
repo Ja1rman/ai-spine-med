@@ -19,9 +19,7 @@ import time
 import uuid
 from pathlib import Path
 
-import numpy as np
-import pydicom
-from pydicom.uid import EnhancedMRImageStorage, MRImageStorage
+from .review_modules.mri import MORPHOLOGY
 
 DISC_COMMIT = "80d2aeff96b044aa9e0f1c585a6a0de73554c53c"
 MODEL_COMMIT = "66fd963b4e7e4f9530e6cf7b983b23348712dcab"
@@ -120,6 +118,10 @@ def terminate_process_tree(pid: int):
 
 
 def _source_slices(directory):
+    import numpy as np
+    import pydicom
+    from pydicom.uid import EnhancedMRImageStorage, MRImageStorage
+
     sources, series = {}, set()
     for path in sorted(directory.glob("*.dcm")):
         if not _SLICE.fullmatch(path.stem) or path.is_symlink():
@@ -504,9 +506,8 @@ def run_disc_morphology(directory: Path, job: Path, config: dict):
 def run_analysis_modules(directory: Path, job: Path, configuration: dict):
     """Run configured, known adapters; callers own model/storage resource budgets."""
     modules = configuration.get("modules", {})
-    return {
-        "disc_morphology": run_disc_morphology(directory, job, modules.get("disc_morphology", {}))
-    }
+    adapters = {MORPHOLOGY.id: run_disc_morphology}
+    return {name: run(directory, job, modules.get(name, {})) for name, run in adapters.items()}
 
 
 def patient_summary(targets: list[dict], modules: dict):

@@ -32,6 +32,7 @@ from .analysis_modules import (
     run_analysis_modules,
     terminate_process_tree,
 )
+from .review_modules.mri import run_stenosis
 
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 MAX_EXPANDED_BYTES = 256 * 1024 * 1024
@@ -435,35 +436,7 @@ def _prepare_series(job: Path):
 def _process_job(job: Path, configuration: dict, runner=None):
     try:
         directory = _prepare_series(job)
-        if runner is None:
-            from .inference import run_inference
-
-            runner = run_inference
-        report = runner(
-            directory,
-            job / "inference",
-            checkpoint=configuration["heads"],
-            cache_dir=configuration["cache"],
-            device=configuration.get("device", "cpu"),
-            threads=configuration.get("threads", 1),
-        )
-        targets = []
-        for target in report["targets"]:
-            ok = target["status"] == "ok"
-            targets.append(
-                {
-                    "level": target["level"],
-                    "status": target["status"],
-                    "prediction": target["prediction"] if ok else None,
-                    "probabilities": [
-                        target[f"p_{name}"] for name in ("normal_mild", "moderate", "severe")
-                    ]
-                    if ok
-                    else [],
-                    "reason": target.get("reason", ""),
-                }
-            )
-        status = {"ok": "completed", "partial": "partial"}.get(report["status"], "failed")
+        report, targets, status = run_stenosis(directory, job / "inference", configuration, runner)
         report["modules"] = _pending_modules(configuration)
         report["patient_summary"] = patient_summary(targets, report["modules"])
         _write_json(job / "result.json", report)

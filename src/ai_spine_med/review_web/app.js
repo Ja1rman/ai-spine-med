@@ -93,7 +93,12 @@
       button.addEventListener("click", () => activateCase(item.case_id, {history: "push"}));
       list.append(button);
     }
-    if (!matched.length) list.append(node("p", "empty", "Нет случаев с таким фильтром. Попробуйте другой фильтр или поиск."));
+    if (!matched.length) {
+      const message = state.index.cases.length
+        ? "Нет случаев с таким фильтром. Попробуйте другой фильтр или поиск."
+        : "Подборка RSNA не загружена. Вкладка PSP доступна отдельно.";
+      list.append(node("p", "empty", message));
+    }
     updateCaseButtons();
   }
 
@@ -676,6 +681,11 @@
 
   function updateCohortCount() {
     if (!state.index) return;
+    if (!state.index.cases.length) {
+      $("collection-count").textContent = "Подборка RSNA не загружена";
+      $("sidebar-footnote").textContent = "Данные RSNA предоставляются отдельно.";
+      return;
+    }
     $("collection-count").textContent = `${state.index.cases.length} ${plural(state.index.cases.length, ["случай", "случая", "случаев"])} · ${state.index.patients.length} ${plural(state.index.patients.length, ["пациент", "пациента", "пациентов"])}`;
   }
 
@@ -1029,6 +1039,7 @@
     $("tab-cohort").addEventListener("click", () => {
       changeMode("cohort");
       if (state.index?.cases.length) activateCase(state.active?.case_id || state.index.cases[0].case_id, {history: "push"});
+      else if (state.index) updateHistory({history: "push"});
       else {
         $("fatal-error").hidden = false;
         $("fatal-error").textContent = "Подборка ещё не загружена или недоступна. Обновите страницу; раздел загрузок работает отдельно.";
@@ -1119,7 +1130,7 @@
     const library = refreshUploads({quiet: true});
     try {
       const index = await fetchJSON("data/index.json");
-      if (!Array.isArray(index.cases) || !index.cases.length || !Array.isArray(index.patients)) throw new Error("Invalid collection");
+      if (!Array.isArray(index.cases) || !Array.isArray(index.patients)) throw new Error("Invalid collection");
       state.index = index;
       for (const item of index.cases) {
         state.cases.set(item.case_id, item);
@@ -1139,7 +1150,7 @@
         const initial = availableUploadID(query.get("upload"));
         if (initial) await activateUpload(initial, {series: query.get("series"), slice: query.get("slice"), history: "replace"});
         else updateHistory({history: "replace"});
-      } else {
+      } else if (index.cases.length) {
         const initial = state.cases.has(query.get("case")) ? query.get("case") : index.cases[0].case_id;
         await activateCase(initial, {series: query.get("series"), slice: query.get("slice"), history: "replace"});
       }

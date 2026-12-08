@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 from .psp import PSPError, PSPStore
+from .review_modules.fusion import ROUTES, episode_data, manifest
 from .review_uploads import UploadRejected, UploadStore
 
 MIMES = {
@@ -79,6 +80,7 @@ class ReviewServer(ThreadingHTTPServer):
         *,
         uploads: UploadStore | None = None,
         psp: PSPStore | None = None,
+        fusion_route: str = "direct",
         public_origin: str = "",
         host: str = "127.0.0.1",
         max_http_connections: int = 24,
@@ -87,6 +89,8 @@ class ReviewServer(ThreadingHTTPServer):
             raise ValueError("REVIEW_TOKEN must be an opaque URL-safe capability")
         if host not in {"127.0.0.1", "0.0.0.0"}:
             raise ValueError("Unsupported bind host")
+        if fusion_route not in ROUTES:
+            raise ValueError("Unsupported fusion route")
         if type(max_http_connections) is not int or not 1 <= max_http_connections <= 128:
             raise ValueError("Invalid HTTP concurrency limit")
         self.http_slots = threading.BoundedSemaphore(max_http_connections)
@@ -115,6 +119,7 @@ class ReviewServer(ThreadingHTTPServer):
             raise ValueError("An exact public origin is required for writes")
         self.uploads, self.public_origin = uploads, public_origin
         self.psp = psp
+        self.fusion_route = fusion_route
         source = json.loads(
             (self.package_root / "private-source-index.json").read_text(),
             object_pairs_hook=_unique_object,
@@ -421,6 +426,11 @@ class ReviewHandler(BaseHTTPRequestHandler):
             self._error(500)
 
     def _api(self, relative):
+        if relative == "api/modules":
+            self._json(
+                200, manifest(self.server.uploads, self.server.psp, self.server.fusion_route)
+            )
+            return
         if relative.startswith("api/psp/"):
             self._psp_api(relative)
             return
@@ -465,7 +475,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             self._error(404)
             return
         route = relative.removeprefix("api/psp/")
-        episode = re.fullmatch(r"episodes/(episode-[0-9a-f]{32})(/export)?", route)
+        episode = re.fullmatch(r"episodes/(episode-[0-9a-f]{32})(?:/(export|evidence))?", route)
         if route not in {"catalog", "episodes"} and episode is None:
             self._error(404)
             return
@@ -479,11 +489,16 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 elif route == "episodes":
                     result = store.list_episodes()
                 else:
-                    result = store.export(episode[1]) if episode[2] else store.get(episode[1])
-                    if result is None:
+                    result = (
+                        store.export(episode[1])
+                        if episode[2] == "export"
+                        else store.get(episode[1])
+                    )
+                    if result is None:  # Alternate storage implementations may return None.
                         self._error(404)
                         return
-                self._json(200, self._psp_mri(result))
+                    result = self._episode_data(result, include_features=episode[2] == "evidence")
+                self._json(200, result)
                 return
             if (
                 self.headers.get("Origin") != self.server.public_origin
@@ -544,7 +559,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             result = (
                 store.create(payload) if route == "episodes" else store.save(episode[1], payload)
             )
-            self._json(201 if route == "episodes" else 200, self._psp_mri(result))
+            self._json(201 if route == "episodes" else 200, self._episode_data(result))
         except PSPError as error:
             self._json(error.status, {"error": error.code, "message": error.message})
         except (ValueError, UnicodeError):
@@ -557,22 +572,14 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 {"error": "psp_unavailable", "message": "Данные не сохранены. Повторите попытку."},
             )
 
-    def _psp_mri(self, result):
-        if not isinstance(result, dict) or not result.get("upload_id"):
-            return result
-        identifier = result["upload_id"]
-        record = self.server.uploads.get(identifier) if self.server.uploads is not None else None
-        return {
-            **result,
-            "mri": {
-                "upload_id": identifier,
-                "available": record is not None,
-                "status": record.get("status") if record else "unavailable",
-                "targets": record.get("targets", []) if record else [],
-                "patient_summary": record.get("patient_summary", {}) if record else {},
-                "viewer_url": f"./?view=uploads&upload={identifier}",
-            },
-        }
+    def _episode_data(self, record, *, include_features=False):
+        uploads = self.server.uploads
+        return episode_data(
+            record,
+            uploads.get if uploads is not None else None,
+            self.server.fusion_route,
+            include_features=include_features,
+        )
 
     def _dicom(self, entry):
         with zipfile.ZipFile(entry["archive"]) as zipped:
@@ -630,6 +637,7 @@ def main():
             args.port,
             uploads=uploads,
             psp=psp,
+            fusion_route=os.environ.get("REVIEW_FUSION_ROUTE", "direct"),
             public_origin=os.environ.get("REVIEW_ORIGIN", ""),
             host=args.host,
         )

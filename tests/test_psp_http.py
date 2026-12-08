@@ -122,7 +122,9 @@ def test_psp_size_type_routes_and_upload_binding(psp_server):
         request(psp_server, "api/psp/episodes", draft(), headers={"Content-Type": "text/plain"})[0]
         == 415
     )
-    assert request(psp_server, "api/psp/episodes", raw=b"x" * (512 * 1024 + 1))[0] == 413
+    assert request(
+        psp_server, "api/psp/episodes", raw=b"", headers={"Content-Length": str(512 * 1024 + 1)}
+    )[0] == 413
     assert request(psp_server, "api/psp/catalog", draft())[0] == 405
     assert request(psp_server, "api/psp/episodes", draft(upload_id="upload-" + "b" * 32))[0] == 422
     assert request(psp_server, "api/psp/episodes/episode-" + "0" * 32)[0] == 404
@@ -165,3 +167,27 @@ def test_psp_collection_survives_deleted_linked_mri(psp_server):
     assert status == 200, raw
     assert json.loads(raw)["mri"]["available"] is False
     assert json.loads(raw)["answers"]["Q06"]["current"] == 0
+
+
+def test_module_routes_are_private_and_return_same_stored_episode(psp_server):
+    status, _, raw = request(psp_server, "api/modules")
+    assert status == 200 and json.loads(raw)["route"] == "direct"
+    states = {item["id"]: item["enabled"] for item in json.loads(raw)["modules"]}
+    assert states["psp_intake"] and states["psp_exam"]
+    assert not states["mfe"] and not states["disc_morphology"]
+
+    status, _, raw = request(psp_server, "api/psp/episodes", draft())
+    assert status == 201
+    episode_id = json.loads(raw)["episode_id"]
+    path = "api/psp/episodes/" + episode_id + "/evidence"
+    status, headers, raw = request(psp_server, path)
+    assert status == 200 and "no-store" in headers["Cache-Control"]
+    assert json.loads(raw)["features"] == []
+    assert request(psp_server, path, {})[0] == 405
+
+    connection = http.client.HTTPConnection("127.0.0.1", psp_server.server_port, timeout=5)
+    try:
+        connection.request("GET", "/r/wrong-secret/" + path)
+        assert connection.getresponse().status == 404
+    finally:
+        connection.close()

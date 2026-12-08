@@ -131,6 +131,24 @@ test("delayed full cohort cannot reopen itself after switching to uploads", asyn
   } finally { app.close(); }
 });
 
+test("an empty cohort in the demo opens separately from the disabled MRI upload", async () => {
+  const app = harness({
+    "data/index.json": {cases: [], patients: []},
+    "api/uploads": {...library, model: {configured: false}}
+  });
+  try {
+    await settle();
+    assert.equal(app.elements.get("fatal-error").hidden, true);
+    assert.match(app.elements.get("case-list").textContent, /Подборка RSNA не загружена/);
+    await app.elements.get("tab-uploads").fire("click");
+    assert.equal(app.elements.get("upload-panel").hidden, false);
+    assert.equal(app.elements.get("upload-submit").disabled, true);
+    await app.elements.get("tab-cohort").fire("click");
+    assert.equal(app.elements.get("fatal-error").hidden, true);
+    assert.equal(new URL(app.window.location.href).searchParams.has("view"), false);
+  } finally { app.close(); }
+});
+
 test("switching patients immediately invalidates old viewer controls and URL", async () => {
   const nextPatient = deferred();
   const app = harness({"data/index.json": collection(), "api/uploads": library, "data/patients/patient-one.json": patient("patient-one"), "data/patients/patient-two.json": nextPatient.promise});
