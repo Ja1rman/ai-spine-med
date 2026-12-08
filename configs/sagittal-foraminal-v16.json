@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment": "aisslab_sagittal_foraminal_v16",
+  "source_doi": "10.17632/rgb77xm3jf.4",
+  "source_archive_sha256": "592a294f93d575a16bccc2681c793eb1cfc6679fa2746ac50cbc8970f806b4b1",
+  "seeds": [42, 2024, 3407],
+  "classes": ["normal_mild", "moderate", "severe"],
+  "source_grade_mapping": [0, 0, 1, 2],
+  "max_epochs": 20,
+  "batch_size_per_domain": 64,
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0001,
+  "rsna_max_macro_f1_drop": 0.02,
+  "replay_seed": 20261108,
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261108,
+  "rsna_cache_summary_sha256": "d73ddd9a01ff7a935d00bb797395f6f935b1d7f69d370bf878259c3c0753f772",
+  "rsna_feature_metadata_sha256": "2b58576c59ddad0be8328d79166acc7b218f7608d2017b0264b0174077440ed2",
+  "rsna_baseline_macro_f1": 0.5022597582157705,
+  "original_heads_sha256": {
+    "42": "9f7da774c934a6b4a677c5d0fb243d985c44332eaaf56193eb2dc0b01a182a17",
+    "2024": "b68498a9ce8d7df87286331b0e101a2b6061088fd337c7e3dbd97cd8f21deed1",
+    "3407": "b1c11728bd16aaae1db6da0d1cd2ef4fee1d036770c5fa90f27023d2fc81e4f1"
+  },
+  "training": "Warm-start the existing v15 linear heads and keep the original normalization. Use only known assessed AISSLab TRAIN labels, with a fixed RSNA TRAIN replay study sample of matching size and equal weight for the two sources in each update.",
+  "selection": "Use one shared epoch for the three-seed probability ensemble. Compare epochs 0 through 20 by AISSLab validation macro-F1, constrained to lose at most 0.02 RSNA validation macro-F1. Earliest epoch wins a tie. AISSLab TEST is opened only after selection.",
+  "interpretation": "AISSLab and RSNA severity criteria are not proven equivalent. Original source grades 0 and 1 merge only for this research comparison. Use frozen SpineNet features and automatic image localization without reference boxes."
+}

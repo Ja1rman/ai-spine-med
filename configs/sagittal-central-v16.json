@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "seeds": [42, 2024, 3407],
+  "classes": ["normal_mild", "moderate", "severe"],
+  "source_grades": {"normal": 0, "stenosis": 1, "severe_stenosis": 2},
+  "epochs": 20,
+  "batch_size": 64,
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0001,
+  "max_rsna_validation_f1_drop": 0.02,
+  "replay_seed": 20261108,
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261108,
+  "heads_sha256": {
+    "42": "15f3746587dfbe95fa18dabbc43b0b5dd1d2b4eca53742a797d6f40291e3d06c",
+    "2024": "7fb4274f7862e911000f091d36913aa76a03919af0f18485b36c56d729424e6e",
+    "3407": "668d05e22739623fbb796a0b4615d7886c52bf311d391dc7b01c0b8a27216a97"
+  },
+  "baseline_predictions_sha256": "fd13a24caf598b97693cbc17d3f15f6bc747a73e0212fc3fb54b6da122b2c912",
+  "training": "Use the same v1 initial heads and original frozen 512 features in both arms. Pair one shared RSNA TRAIN replay batch with a size-matched second batch from either disjoint RSNA TRAIN targets or linked AISSLab TRAIN targets. Average the two weighted cross-entropies, with inverse-square-root weights from the corresponding training stream.",
+  "selection": "Choose one epoch per three-seed ensemble by AISSLab validation macro-F1 under the RSNA validation floor, breaking ties at the earliest epoch. Include epoch zero. If it wins, also seal the best updated epoch, marked when it fails the RSNA floor. Open AISSLab TEST after sealing all candidates.",
+  "reference": "AISSLab axial central canal XML and RSNA severity criteria are not proven equivalent. The label mapping follows the previous AISSLab axial research protocol. A missing target or a failed pair has no reference grade."
+}
