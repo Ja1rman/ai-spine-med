@@ -8,7 +8,9 @@ from pathlib import Path
 from .contracts import LEVELS, Capability, Feature
 
 CENTRAL = Capability("central_stenosis", "Центральный стеноз · SpineNet", "1.0", ("grade",))
-MORPHOLOGY = Capability("disc_morphology", "Морфология дисков", "1.0", ("candidate_geometry",))
+MORPHOLOGY = Capability(
+    "disc_morphology", "Морфология дисков", "1.1", ("candidate_geometry", "candidate_mask")
+)
 
 
 def run_stenosis(directory: Path, output: Path, configuration: dict, runner=None):
@@ -93,6 +95,22 @@ def morphology_features(upload_id, record):
         level = target.get("level")
         if level not in LEVELS:
             continue
+        voxels = target.get("candidate_voxels")
+        if type(voxels) is int and voxels > 0:
+            facts.append(
+                Feature(
+                    MORPHOLOGY.id,
+                    "model_geometry",
+                    "candidate_mask",
+                    "observed",
+                    True,
+                    f"{upload_id}:{level}:mask",
+                    record.get("completed_at_utc"),
+                    level=level,
+                    quality="candidate_only",
+                    source_revision=module.get("source_commit"),
+                )
+            )
         frames = [
             frame
             for frame in target.get("frames", ())

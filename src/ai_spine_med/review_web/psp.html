@@ -87,6 +87,18 @@
             </div>
           </section>
 
+          <section id="summary-clinical-assessment" class="episode-summary-card clinical-assessment" aria-labelledby="summary-clinical-title" hidden>
+            <div class="summary-card-header"><h3 id="summary-clinical-title">Связь симптомов с МРТ</h3></div>
+            <p id="summary-clinical-result" class="clinical-assessment-result"></p>
+            <p id="summary-clinical-description" class="clinical-assessment-description"></p>
+            <ul id="summary-clinical-comparisons" class="clinical-assessment-comparisons" hidden></ul>
+            <div id="summary-clinical-clarifications" class="clinical-assessment-clarifications" hidden>
+              <h4>Что уточнить</h4>
+              <ul id="summary-clinical-questions"></ul>
+            </div>
+            <button id="summary-clinical-next-question" class="button quiet clinical-assessment-action" type="button" hidden>Уточнить жалобы при ходьбе</button>
+          </section>
+
           <details id="summary-exam" class="summary-disclosure">
             <summary><span>Неврологический осмотр</span><small id="summary-exam-count"></small></summary>
             <div id="summary-exam-results" class="summary-disclosure-body"></div>

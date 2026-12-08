@@ -122,9 +122,12 @@ def test_psp_size_type_routes_and_upload_binding(psp_server):
         request(psp_server, "api/psp/episodes", draft(), headers={"Content-Type": "text/plain"})[0]
         == 415
     )
-    assert request(
-        psp_server, "api/psp/episodes", raw=b"", headers={"Content-Length": str(512 * 1024 + 1)}
-    )[0] == 413
+    assert (
+        request(
+            psp_server, "api/psp/episodes", raw=b"", headers={"Content-Length": str(512 * 1024 + 1)}
+        )[0]
+        == 413
+    )
     assert request(psp_server, "api/psp/catalog", draft())[0] == 405
     assert request(psp_server, "api/psp/episodes", draft(upload_id="upload-" + "b" * 32))[0] == 422
     assert request(psp_server, "api/psp/episodes/episode-" + "0" * 32)[0] == 404
@@ -183,6 +186,7 @@ def test_module_routes_are_private_and_return_same_stored_episode(psp_server):
     status, headers, raw = request(psp_server, path)
     assert status == 200 and "no-store" in headers["Cache-Control"]
     assert json.loads(raw)["features"] == []
+    assert json.loads(raw)["clinical_assessment"]["status"] == "insufficient"
     assert request(psp_server, path, {})[0] == 405
 
     connection = http.client.HTTPConnection("127.0.0.1", psp_server.server_port, timeout=5)
@@ -191,3 +195,34 @@ def test_module_routes_are_private_and_return_same_stored_episode(psp_server):
         assert connection.getresponse().status == 404
     finally:
         connection.close()
+
+
+def test_clinical_assessment_refreshes_after_psp_save(psp_server):
+    status, _, raw = request(psp_server, "api/psp/episodes", draft())
+    assert status == 201
+    episode = json.loads(raw)
+    path = "api/psp/episodes/" + episode["episode_id"]
+    status, _, raw = request(
+        psp_server,
+        path,
+        {
+            "revision": episode["revision"],
+            "idempotency_key": uuid.uuid4().hex,
+            "answers": {
+                "Q14": {
+                    "distance_m": 0,
+                    "relieved": "yes",
+                    "leg_during_walk": "yes",
+                    "leg_relieved": "yes",
+                },
+                "Q17": {"value": "yes"},
+            },
+        },
+    )
+    assert status == 200
+    data = json.loads(raw)
+    assert data["answers"]["Q14"]["distance_m"] == 0
+    assert data["answers"]["Q14"]["leg_relieved"] == "yes"
+    assert data["clinical_assessment"]["status"] == "safety_review"
+    exported = json.loads(request(psp_server, path + "/export")[2])
+    assert exported["clinical_assessment"] == data["clinical_assessment"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from .clinical_correlation import ASSESSMENT, compare
 from .contracts import CONTRACT_VERSION, Capability
 from .mfe import MFE, align
 from .mri import CENTRAL, MORPHOLOGY, morphology_features, stenosis_features, viewer_study
@@ -24,8 +25,9 @@ def manifest(uploads, psp, route):
         EXAM.id: psp is not None,
         MFE.id: psp is not None and route == "mfe",
         SUMMARY.id: psp is not None,
+        ASSESSMENT.id: psp is not None,
     }
-    capabilities = [spec for spec, _ in (*PSP_SOURCES, *MRI_SOURCES)] + [MFE, SUMMARY]
+    capabilities = [spec for spec, _ in (*PSP_SOURCES, *MRI_SOURCES)] + [MFE, SUMMARY, ASSESSMENT]
     return {
         "schema_version": CONTRACT_VERSION,
         "route": route,
@@ -60,6 +62,12 @@ def episode_data(episode, study_lookup, route, *, include_features=False):
         ],
     }
     features = [fact for _, facts in inputs for fact in facts]
+    mri_state = "unavailable" if upload_id else "unlinked"
+    if study is not None:
+        mri_state = study.get("status", "unavailable")
+    assessment = compare(
+        features, safety_level=episode.get("safety", {}).get("level", "X"), mri_state=mri_state
+    )
     if route == "mfe":
         groups = align(features)
         bundle["alignment_group_count"] = len(groups)
@@ -67,6 +75,8 @@ def episode_data(episode, study_lookup, route, *, include_features=False):
             bundle["alignment_groups"] = groups
     if include_features:
         bundle["features"] = [asdict(item) for item in features]
+        bundle["clinical_assessment"] = assessment
         return bundle
     result["clinical_modules"] = bundle
+    result["clinical_assessment"] = assessment
     return result

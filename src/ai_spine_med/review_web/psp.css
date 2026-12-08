@@ -470,6 +470,49 @@ input:invalid:not(:placeholder-shown) { border-color: var(--accent); }
 .summary-mri-details > summary { color: var(--blue); font-size: 12px; cursor: pointer; }
 .summary-mri-details ul { margin: 8px 0 0; padding-inline-start: 16px; font-size: 12px; }
 
+.clinical-assessment {
+  --assessment-accent: var(--strong-line);
+  padding: clamp(12px, 2vw, 22px);
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--assessment-accent);
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+}
+.clinical-assessment[data-status="pattern_match"] { --assessment-accent: var(--blue); }
+.clinical-assessment:is([data-status="needs_review"], [data-status="safety_review"]) { --assessment-accent: var(--accent); }
+.clinical-assessment .summary-card-header { margin-bottom: 8px; }
+.clinical-assessment-result { font-size: clamp(15px, 2vw, 19px); font-weight: 600; }
+.clinical-assessment-description { margin-top: 4px; color: var(--muted); }
+.clinical-assessment-comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 1px;
+  padding: 1px;
+  margin: 14px 0 0;
+  background: var(--line);
+  list-style: none;
+}
+.clinical-assessment-comparison {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--substrate);
+}
+.clinical-assessment-comparison-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.clinical-assessment-comparison-head h4 { flex: 1 1 120px; font-size: 13px; font-weight: 600; }
+.clinical-assessment-status { color: var(--muted); font: 11px/1.5 var(--mono); }
+.clinical-assessment-comparison[data-status="matched"] .clinical-assessment-status { color: var(--blue); }
+.clinical-assessment-comparison[data-status="unconfirmed"] .clinical-assessment-status { color: var(--accent); }
+.clinical-assessment-finding { font-size: 13px; }
+.clinical-assessment-note { color: var(--muted); font-size: 12px; }
+.clinical-assessment-clarifications { margin-top: 12px; }
+.clinical-assessment-clarifications h4 { font-size: 13px; font-weight: 600; }
+.clinical-assessment-clarifications ul { margin: 4px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 13px; }
+.clinical-assessment-action { margin-top: 12px; }
+
 .summary-disclosure { border-bottom: 1px solid var(--line); }
 .summary-disclosure > summary {
   padding: 10px 0;

@@ -269,7 +269,10 @@
       const button=element("button","button quiet","Открыть карту симптомов →");button.type="button";button.addEventListener("click",() => { if(question.id === "Q11") $("map-type").value="numbness"; showTab("map"); }); card.append(button);return card;
     }
     const fields=element("div","question-fields"), source=exam ? state.draft.exam.safety_answers : state.draft.answers;
-    for(const field of question.fields) fields.append(control(field,source[question.id]?.[field.key],value => setAnswer(question.id,field.key,value,exam),(exam ? "exam-" : "") + question.id));
+    for (const field of question.fields) {
+      if (field.archived) continue;
+      fields.append(control(field, source[question.id]?.[field.key], value => setAnswer(question.id, field.key, value, exam), (exam ? "exam-" : "") + question.id));
+    }
     card.append(fields);return card;
   }
   function renderIntake() {
@@ -434,6 +437,7 @@
     }
     $("submit-intake").disabled=level === "E";
     $("review-exam").disabled=level === "E";
+    renderClinicalAssessment(state.record.clinical_assessment, level);
   }
   function addMark(x,y,side,region="") {
     if(state.draft.pain_map.length >= 150) {feedback("На карте уже 150 отметок. Уберите лишние перед добавлением.",true);return;}
@@ -674,6 +678,64 @@
       link.hidden = false;
     }
   }
+  function renderClinicalAssessment(assessment, safetyLevel) {
+    const panel = $("summary-clinical-assessment");
+    if (!panel) return;
+    const result = $("summary-clinical-result");
+    const description = $("summary-clinical-description");
+    const comparisons = $("summary-clinical-comparisons");
+    const clarifications = $("summary-clinical-clarifications");
+    const questions = $("summary-clinical-questions");
+    const nextQuestion = $("summary-clinical-next-question");
+
+    // Keep an older comparison out of view while a safety flag is unsaved.
+    const activeSafety = ["E", "U"].includes(safetyLevel) || state.pendingSafetyEvents.length > 0;
+    const pendingSafety = activeSafety && assessment?.status !== "safety_review";
+    panel.hidden = !assessment || pendingSafety;
+    panel.removeAttribute("data-status");
+    result.textContent = "";
+    description.textContent = "";
+    comparisons.replaceChildren();
+    comparisons.hidden = true;
+    questions.replaceChildren();
+    clarifications.hidden = true;
+    nextQuestion.hidden = true;
+    if (panel.hidden) return;
+
+    const statusLabels = {
+      matched: "Возможное соответствие",
+      observed: "Наблюдение",
+      insufficient: "Данных недостаточно",
+      unconfirmed: "Требует подтверждения",
+    };
+    panel.dataset.status = assessment.status || "insufficient";
+    result.textContent = assessment.title || "";
+    description.textContent = assessment.summary || "";
+    if (Array.isArray(assessment.comparisons)) {
+      for (const comparison of assessment.comparisons) {
+        if (!comparison?.title) continue;
+        const row = element("li", "clinical-assessment-comparison");
+        const heading = element("div", "clinical-assessment-comparison-head");
+        heading.append(element("h4", "", comparison.title));
+        if (Object.hasOwn(statusLabels, comparison.status)) {
+          row.dataset.status = comparison.status;
+          heading.append(element("span", "clinical-assessment-status", statusLabels[comparison.status]));
+        }
+        row.append(heading);
+        if (comparison.finding) row.append(element("p", "clinical-assessment-finding", comparison.finding));
+        if (comparison.interpretation) row.append(element("p", "clinical-assessment-note", comparison.interpretation));
+        comparisons.append(row);
+      }
+    }
+    if (Array.isArray(assessment.clarifications)) {
+      for (const item of assessment.clarifications) {
+        if (typeof item === "string" && item) questions.append(element("li", "", item));
+      }
+    }
+    comparisons.hidden = !comparisons.children.length;
+    clarifications.hidden = !questions.children.length;
+    nextQuestion.hidden = activeSafety || assessment.next_question !== "Q14" || !$("question-Q14");
+  }
   function renderSummary() {
     if(!state.record)return;
     const record = state.record;
@@ -727,6 +789,16 @@
   $("summary-open-map").addEventListener("click", () => {
     showTab("map");
     $("module-tabs").querySelector('[data-panel="map"]').focus();
+  });
+  $("summary-clinical-next-question")?.addEventListener("click", () => {
+    const question = $("question-Q14");
+    if (!question) return;
+    showTab("intake");
+    const walkingFields = [$("Q14-leg_during_walk"), $("Q14-leg_relieved")].filter(Boolean);
+    const field = walkingFields.find(input => !["yes", "no"].includes(input.value))
+      || walkingFields[0] || question.querySelector("select, input, textarea");
+    field?.focus({preventScroll: true});
+    question.scrollIntoView({block: "start"});
   });
   $("intake-confirmation").addEventListener("change",() => {state.draft.answers.Q29={value:$("intake-confirmation").checked ? "yes" : "no"};changed();});
   $("submit-intake").addEventListener("click",async () => {if(!$("intake-confirmation").checked){feedback("Сначала просмотрите ответы и отметьте подтверждение.",true);return;}try{await save("submit_intake");}catch(error){feedback(error.message,true);}});
